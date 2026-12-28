@@ -4,7 +4,7 @@ This checks whether [the patched reader](https://github.com/mdeck/Vitals/commit/
 
 ## Before starting
 
-Use Linux with one NVIDIA GPU, automatic PCI runtime power management, Git, GJS and nvidia-smi installed. An integrated GPU is fine. **Temporarily turn off Vitals** in the Extensions app and close other GPU monitors and NVIDIA workloads. Disconnect external monitors driven by NVIDIA if possible. Avoid running nvidia-smi to check power state during the test, since that can wake the GPU.
+Use Linux with one NVIDIA GPU, automatic PCI runtime power management, curl, tar, GJS and nvidia-smi installed. An integrated GPU is fine. **Temporarily turn off Vitals** in the Extensions app and close other GPU monitors and NVIDIA workloads. Disconnect external monitors driven by NVIDIA if possible. Avoid running nvidia-smi to check power state during the test, since that can wake the GPU.
 
 ## Quick check
 
@@ -12,9 +12,9 @@ Review [the test script](https://github.com/mdeck/Vitals/blob/06e14406ae71a3d5ab
 
 ```bash
 work=$(mktemp -d) &&
-git clone -q --single-branch -b test-nvidia-runtime-pm https://github.com/mdeck/Vitals.git "$work/Vitals" &&
-cd "$work/Vitals" &&
-git checkout -q --detach 06e14406ae71a3d5abcb5256c3459472bfccb71b &&
+cd "$work" &&
+curl -fsSL https://codeload.github.com/mdeck/Vitals/tar.gz/06e14406ae71a3d5abcb5256c3459472bfccb71b -o Vitals.tar.gz &&
+tar -xzf Vitals.tar.gz --strip-components=1 &&
 gjs -m test-nvidia.js
 ```
 
@@ -31,10 +31,10 @@ In the same directory run `gjs -m test-nvidia.js --cycle`. Wait for **NOW**, lau
 
 ## Finish and report
 
-Re-enable Vitals if it was on before. The clone is temporary and can be deleted. If you stopped early with Ctrl+C, restore Vitals just the same.
+Re-enable Vitals if it was on before. To find the temporary folder, run `echo "$work"` in the same terminal. You can delete it after testing. If you stopped early with Ctrl+C, restore Vitals just the same.
 
 Please paste the Idle, Workload and Recovery lines you got, plus GPU model, NVIDIA driver version, distro and whether an external display was connected. Include any error messages after checking for personal paths. No full logs or serial numbers needed. These counters measure time active, not watts.
 
 ## Optional developer checks without a GPU
 
-From the root of this checkout, run `bash tools/nvidia/check.sh`. It uses temporary files and a stand-in nvidia-smi. To include a stalled child process and retry test, run `TEST_HANG=1 bash tools/nvidia/check.sh` and allow an extra 30 seconds.
+From the extracted directory, run `bash tools/nvidia/check.sh`. It uses temporary files and a stand-in nvidia-smi. To include a stalled child process and retry test, run `TEST_HANG=1 bash tools/nvidia/check.sh` and allow an extra 30 seconds.
