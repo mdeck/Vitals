@@ -28,7 +28,7 @@ const settings = {
     get_boolean: key => key === 'show-gpu',
     get_int: () => 5, get_string: () => '/',
 };
-const sensor = new Sensors(settings, {});
+const sensor = new Sensors(settings, {gpu: {}});
 const pinned = new Set(['_gpu#1_utilization_']);
 let readings = 0;
 function record(label, value, type) {
@@ -37,14 +37,22 @@ function record(label, value, type) {
 async function run(label, ticks) {
     const initial = readings;
     const start = Number(await read('runtime_active_time'));
+    const startSleep = Number(await read('runtime_suspended_time'));
     for (let i = 0; i < ticks; i++) {
-        sensor._queryGpu(record, pinned).catch(err => printerr(String(err)));
+        sensor.query(record, 5, pinned);
         await wait(5000);
     }
     const active = Number(await read('runtime_active_time')) - start;
-    print(label + ': active_ms=' + active + ' samples=' + (readings-initial) + ' end=' + await state());
+    const suspended = Number(await read('runtime_suspended_time')) - startSleep;
+    if (!Number.isFinite(active + suspended) || Math.min(active, suspended) < 0 || active + suspended === 0)
+        throw new Error('Runtime counters unavailable or reset. Test inconclusive.');
+    print(label + ': active_ms=' + active + ' suspended_ms=' + suspended +
+        ' samples=' + (readings-initial) + ' end=' + await state());
 }
 try {
+    // Bypass unrelated hardware discovery and GNOME stage hooks. Use the
+    // normal query dispatch and pin filtering for the GPU itself.
+    sensor._hardware_detected = true;
     sensor._reconfigureNvidiaSmiProcess();
     await sensor._nvidiaSetup;
     if (!sensor._nvidiaPowerPath) throw new Error('Runtime PM path unavailable. Test inconclusive.');
@@ -55,6 +63,12 @@ try {
         await run('Workload', 9);
         print('Close the GPU app now. Monitoring continues for 90 seconds.');
         await run('Recovery', 18);
+        if (await state() !== 'suspended') {
+            sensor._terminateNvidiaSmiProcess();
+            print('Still active. Checking another 60 seconds with sampling stopped.');
+            await wait(60000);
+            print('After monitoring stopped: ' + await state());
+        }
     }
 } finally {
     sensor.destroy();
